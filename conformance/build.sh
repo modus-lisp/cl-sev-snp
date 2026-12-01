@@ -11,7 +11,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 out="${1:-$HOME/scratch/cl-sev-snp-conformance/tinfoil-conformance}"
 mkdir -p "$(dirname "$out")"
 log=/dev/null; [ -n "${VERBOSE:-}" ] && log=/dev/stderr
-sbcl --non-interactive \
+"${LISP:-sbcl}" --non-interactive \
   --eval '(require :asdf)' \
   --eval "(push #p\"$here/../\" asdf:*central-registry*)" \
   --eval '(asdf:load-system :cl-sev-snp)' \

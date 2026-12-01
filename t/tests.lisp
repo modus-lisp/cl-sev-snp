@@ -1,15 +1,13 @@
-(require :cram) (require :json-simple) (require :natrium)
-;; Load the library source first (it defines package CL-SEV-SNP), then the test package.
-(let ((root (merge-pathnames "../" (make-pathname :name nil :type nil :version nil
-                                                 :defaults (or *load-truename* *default-pathname-defaults*)))))
-  (dolist (f '("package" "hash" "encoding" "der" "rsa" "ec" "snp" "nitro" "tinfoil" "rekor"))
-    (load (merge-pathnames (format nil "src/~a.lisp" f) root))))
+;;;; t/tests.lisp -- cl-sev-snp's offline suite: captured SNP report, AMD chain, Tinfoil
+;;;; bundle, Rekor entry and AWS Nitro document, each verified genuine and then tampered.
+;;;;
+;;;; Loaded by the cl-sev-snp/test system; bin/test runs it.  Each CHECK registers a test
+;;;; when the file loads, and RUN runs them in order and signals an error if any failed
+;;;; (test-op ignores what PERFORM returns).
 
-(defpackage :cl-sev-snp-tests (:use :cl :cl-sev-snp))
+(defpackage :cl-sev-snp-tests (:use :cl :cl-sev-snp) (:export #:run))
 (in-package :cl-sev-snp-tests)
-(defparameter *root*
-  (merge-pathnames "../" (make-pathname :name nil :type nil :version nil
-                                        :defaults (or *load-truename* *default-pathname-defaults*))))
+(defparameter *root* (asdf:system-source-directory "cl-sev-snp"))
 (defparameter *fx* (merge-pathnames "t/fixtures/" *root*))
 (defun fx (name) (with-open-file (s (merge-pathnames name *fx*) :element-type '(unsigned-byte 8))
                    (let ((v (make-array (file-length s) :element-type '(unsigned-byte 8)))) (read-sequence v s) v)))
@@ -31,11 +29,10 @@
                (setf start e)))
     (nreverse out)))
 
-(defvar *results* '())
+(defvar *tests* '() "(name . thunk), newest first; CHECK adds one as the file loads.")
 (defmacro check (name form)
-  `(let ((ok (handler-case (and ,form t) (error () nil))))
-     (push (cons ,name ok) *results*)
-     (format t "~:[FAIL~;PASS~] ~a~%" ok ,name)))
+  `(let ((entry (cons ,name (lambda () ,form))))
+     (setf *tests* (cons entry (remove ,name *tests* :key #'car :test #'string=)))))
 
 (defun report-bytes () (fx "report.bin"))
 (defun verify-report (rep &key (vcek (fx "vcek.der")))
@@ -130,6 +127,12 @@
 (check "Nitro leaf outside its validity window fails"
        (not (nitro-ok (fx "nitro.cbor") :now (+ *nitro-now* (* 400 24 3600)))))
 
-(let* ((fails (remove-if #'cdr *results*)))
-  (format t "~%~d/~d passed~%" (- (length *results*) (length fails)) (length *results*))
-  (sb-ext:exit :code (if fails 1 0)))
+(defun run ()
+  (let ((fails 0) (tests (reverse *tests*)))
+    (dolist (test tests)
+      (let ((ok (handler-case (and (funcall (cdr test)) t) (error () nil))))
+        (format t "~:[FAIL~;PASS~] ~a~%" ok (car test))
+        (unless ok (incf fails))))
+    (format t "~%~d/~d passed~%" (- (length tests) fails) (length tests))
+    (when (plusp fails) (error "cl-sev-snp: ~d of ~d checks failed" fails (length tests)))
+    t))
