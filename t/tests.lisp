@@ -49,6 +49,11 @@
 (check "debug policy flagged" (let ((r (parse-snp-report (report-bytes)))) (setf (cl-sev-snp::snp-report-policy r) (logior (cl-sev-snp::snp-report-policy r) (ash 1 19)))
                                  (member "policy: debugging is enabled" (cl-sev-snp::%check-binding r (parse-certificate (fx "vcek.der"))) :test #'string=)))
 
+;; A microcode SPL of 128 or more, as Milan's have, is two octets in the VCEK.
+(check "TCB extension integers are big-endian"
+       (and (= 213 (cl-sev-snp::%der-int-value #(#x02 #x02 #x00 #xD5)))
+            (= 23 (cl-sev-snp::%der-int-value #(#x02 #x01 #x17)))))
+
 ;; --- Tinfoil bundle ---
 (check "genuine bundle verifies" (bundle-ok (fx-json)))
 (check "enclaveCert swap fails"

@@ -51,13 +51,16 @@
     ("1.3.6.1.4.1.3704.1.3.3" . 6)   ; SNP SPL         -> 0x186
     ("1.3.6.1.4.1.3704.1.3.8" . 7))) ; microcode SPL   -> 0x187
 
+(defun %der-int-value (octets)
+  "The value of the non-negative DER INTEGER OCTETS: big-endian, so 128 and up have a zero first."
+  (let* ((v (coerce octets '(simple-array (unsigned-byte 8) (*))))
+         (tlv (der-element v 0)))
+    (%der-uint v (tlv-start tlv) (tlv-end tlv))))
+
 (defun %vcek-int-ext (cert oid)
   "The INTEGER value of a VCEK extension, or NIL when absent."
   (let ((v (cert-extension cert oid)))
-    (when v
-      (let* ((vv (coerce v '(simple-array (unsigned-byte 8) (*))))
-             (tlv (der-element vv 0)))
-        (%le vv (tlv-start tlv) (tlv-end tlv))))))
+    (when v (%der-int-value v))))
 
 (defun %check-binding (report vcek)
   "List of failed binding checks (strings). Empty when the report agrees with the VCEK."
