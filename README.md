@@ -52,6 +52,11 @@ The dependencies are sibling repos in the modus-lisp org; put them beside this o
 
 Pin the AMD root out of band; a chain fetched from KDS is only as trusted as the fetch.
 
+## Related
+
+[`snpfw`](https://github.com/modus-lisp/snpfw) is a launch firmware for SEV-SNP guests with a Lean 4 proof about the bytes that run.
+It uses this library to work out the launch measurement and check the chip's report.
+
 ## Tests
 
 ```sh
